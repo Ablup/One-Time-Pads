@@ -13,11 +13,12 @@ int main(int argc, char* argv[]) {
     srand(time(NULL)); // Seed random number generator
 
     for (int i = 0; i < key_length; i++) {
-        char random_char = (rand() % 27) + 'A'; // Generate random char A-Z or space
-        if (random_char == '[') {
-            random_char = ' '; // Replace '[' with space
+        int r = rand() % 27; // Initial random number generation
+        if (r == 26) {
+            putchar(' '); // If 26, output space
+        } else {
+            putchar(r + 'A'); // Output character A-Z
         }
-        putchar(random_char); // Output the random character
     }
     return 0;
 }
