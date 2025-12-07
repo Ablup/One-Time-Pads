@@ -6,6 +6,33 @@
 #include <stdlib.h>
 #include <signal.h>
 
+void encode_message(char messege[], char key[], char encrypted_message[]) {
+    for (int i = 0; messege[i] != '\0'; i++) {
+        char m_char = messege[i];
+        char k_char = key[i];
+        char e_char;
+
+        if (m_char == ' ') {
+            m_char = 91; // Treat space as character after 'Z'
+        }
+        if (k_char == ' ') {
+            k_char = 91; // Treat space as character after 'Z'
+        }
+
+        int m_val = m_char - 65; // A=0, B=1, ..., Z=25, space=26
+        int k_val = k_char - 65; // A=0, B=1, ..., Z=25, space=26
+
+        int e_val = (m_val + k_val) % 27; // Modulo 27 for wrap-around
+        e_char = e_val + 65; // Convert back to char
+
+        if (e_char == 91) {
+            e_char = ' '; // Convert back to space
+        }
+
+        encrypted_message[i] = e_char;
+    }
+}
+
 int main(int argc, char* argv[]) {
 
     signal(SIGCHLD, SIG_IGN); // Prevent zombie processes
@@ -92,18 +119,22 @@ int main(int argc, char* argv[]) {
                 printf("Received message from client:\n%s\n", message_received);
                 
                 // Tokenize the message to extract key
-                char* message_to_encrypt = strtok(message_received, "&");
-                char* OTP = strtok(NULL, "\0");
+                char* message_to_encrypt = strdup(strtok(message_received, "&"));
+                char* OTP = strdup(strtok(NULL, "\0"));
 
-                // Send back the same message as a placeholder for encryption
-                strcat(message_received, "$$"); // Append $$ to indicate end of message
+                // Encrypt the message
+                char ciphertext[1025] = {0};
+                encode_message(message_to_encrypt, OTP, ciphertext);
+
+                // Send back the encrypted message
+                strcat(ciphertext, "$$"); // Append $$ to indicate end of message
                 int total_bytes_sent = 0;
-                int bytes_to_send = strlen(message_received);
+                int bytes_to_send = strlen(ciphertext);
                 int bytes_sent = bytes_to_send;
                 while (total_bytes_sent < bytes_to_send) {
                     int n_bytes_sent = send(
                         connection_socket_fd, 
-                        message_received + total_bytes_sent, 
+                        ciphertext + total_bytes_sent, 
                         bytes_sent,
                         0
                     );
@@ -118,6 +149,8 @@ int main(int argc, char* argv[]) {
 
                 child_pid[child_pid_count] = getpid(); // Store child PID
                 child_pid_count++;
+                free(message_to_encrypt);
+                free(OTP);
                 close(connection_socket_fd);
                 exit(0);
             } 
