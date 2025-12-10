@@ -5,6 +5,7 @@
 #include <netinet/in.h>
 #include <stdlib.h>
 #include <signal.h>
+#include <sys/wait.h>
 
 // Function to encode the message using the one-time pad key
 // modulo 27 from assignment description
@@ -57,6 +58,21 @@ void check_message(char message[], char key[]) {
     }
 }
 
+// Function to clean up child processes
+// From assignment 3, smallsh.c and also assignment description file
+void child_cleanup(pid_t child_pids[], int* count) {
+    int status;
+    for (int i = 0; i < *count; i++) {
+        pid_t result = waitpid(child_pids[i], &status, WNOHANG);
+        if (result > 0) {
+            // Child has terminated
+            child_pids[i] = child_pids[*count - 1]; // Replace with last PID
+            (*count)--; // Decrease count
+            i--; // Check this index again
+        }
+    }
+}
+
 int main(int argc, char* argv[]) {
 
     // From assignment 3, smallsh.c
@@ -97,6 +113,15 @@ int main(int argc, char* argv[]) {
 
     // Accept a connection and fork to a new process to handle it
     while (1) {
+
+        // Clean up any finished child processes
+        child_cleanup(child_pid, &child_pid_count);
+        // Prevent child process overflow
+        while (child_pid_count >= 5) {
+            child_cleanup(child_pid, &child_pid_count);
+            usleep(500000); // Sleep for 0.5 seconds
+        }
+
         // Accept connection from client
         // From Network Client Lecture Notes
         struct sockaddr_in client_addr;

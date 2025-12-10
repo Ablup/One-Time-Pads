@@ -20,5 +20,6 @@ int main(int argc, char* argv[]) {
             putchar(r + 'A'); // Output character A-Z
         }
     }
+    putchar('\n'); // Newline at end of key
     return 0;
 }
